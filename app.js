@@ -49,7 +49,24 @@ function btn(cls,txt,name,act){
   return b
 }
 document.querySelectorAll('[data-icon]').forEach(n=>n.prepend(icon(n.dataset.icon)))
-const demo=window.CLASS_DEMO,api=window.CLASSROOM?.api||''
+const api=window.CLASSROOM?.api||''
+const sample=!api&&!window.CLASS_DEMO&&new URLSearchParams(location.search).get('preview')==='1'
+const demo=window.CLASS_DEMO||(sample?{data:{lessons:[]}}:null)
+const examples=[['group','군집의 중심점은 어떻게 정해?'],['chart','평균 절대 오차가 뭐야?'],['book','은닉층의 역할은?']]
+// Standalone examples only. No links, school data, network requests or persistent history.
+function sampleAnswer(q,previous){
+  const topics=[
+    [/중심점|군집|kmeans|k평균/,'k-평균 군집에서는 같은 군집에 속한 점들의 좌표를 각각 평균 내요. 가로 좌표의 평균과 세로 좌표의 평균을 짝지으면 새 중심점이 돼요.','두 점 (2, 4)와 (6, 8)이 한 군집에 있어요. 가로 좌표의 평균은 (2 + 6) ÷ 2 = 4, 세로 좌표의 평균은 (4 + 8) ÷ 2 = 6이에요. 새 중심점은 (4, 6)이에요.'],
+    [/절대오차|평균오차|mae/,'예측값과 실제 값이 얼마나 떨어져 있는지 각각 구한 뒤 평균을 내요. 차이의 절댓값을 사용하므로 크게 예측한 경우와 작게 예측한 경우가 서로 상쇄되지 않아요.','실제 값이 10, 20이고 예측값이 12, 16이라면 차이의 절댓값은 2와 4예요. 평균 절대 오차는 (2 + 4) ÷ 2 = 3이에요.'],
+    [/은닉층|신경망|딥러닝/,'은닉층은 입력층과 출력층 사이에 있어요. 앞 층에서 받은 값에 가중치를 곱해 더하고 편향을 더한 뒤, 활성화 함수를 거쳐 다음 층으로 보내요.','손글씨 숫자를 구별할 때 입력층에는 각 픽셀의 밝기가 들어가요. 은닉층은 여러 픽셀의 값을 조합해 획이나 곡선 같은 특징을 표현할 수 있어요. 출력층은 그 특징을 이용해 숫자를 구분해요.']
+  ]
+  const input=q.toLowerCase().replace(/[\s?-]/g,'')
+  const more=/예시|예를|예제로|계산해|구체적/.test(input)
+  let topic=topics.findIndex(([pattern])=>pattern.test(input))
+  if(topic<0&&more)topic=previous?.topic??-1
+  const text=topic<0?'체험에서는 군집의 중심점, 평균 절대 오차, 은닉층에 관한 예시를 볼 수 있어요. + 버튼에서 질문을 골라 보세요.':topics[topic][more?2:1]
+  return {text,topic,ref:null,engine:'체험용 예시'}
+}
 const small=window.matchMedia('(max-width:910px)'), prompts=$('prompt')
 const key='school.demo.2',ns='school:'+location.pathname+':'
 const names={gpt:'GPT',claude:'클로드',gemini:'제미나이'}
@@ -92,6 +109,11 @@ $('modal').onclose=()=>{if(!$('modal').open)$('details').replaceChildren()}
 $('modal').onclick=e=>{if(e.target===$('modal')&&!e.target.contains(document.elementFromPoint(e.clientX,e.clientY)?.parentNode))close()}
 function info(){
   const d=popup('수업 채팅 안내')
+  if(sample||(!demo&&!api)){
+    d.append(el('p','','학교 로그인 연결을 준비하고 있어요. 체험 화면에서는 세 가지 예시 질문과 답변을 확인할 수 있어요.'),
+      el('p','','답변을 본 뒤 “예시를 보여줘”라고 입력해 보세요. 대화는 다른 곳으로 전송되지 않으며 새로고침하면 사라져요.'))
+    return
+  }
   d.append(el('p','','인공지능 기초 수업용 채팅입니다. 세 모드는 화면을 바꾸며, 이전 대화 내용은 그대로 유지돼요.'))
   d.append(el('p','',profile?.claude?'클로드 모드에서는 수업 자료를 먼저 찾고, 설명에 쓸 문장을 Claude가 고를 수 있어요. 학생 계정과 질문 원문은 Claude에 보내지 않아요.':'세 모드 모두 수업 자료에서 직접 답을 찾아요. 외부 AI에 질문을 보내지 않아요.'))
   d.append(el('p','','답변 아래에서 수업 차시와 관련 자료를 확인할 수 있어요. 영상 시간은 편집한 복습 영상 기준이에요.'))
@@ -101,7 +123,8 @@ $('info').onclick=$('engine').onclick=info
 $('account').onclick=()=>{
   const d=popup(demo?'미리보기 계정':'학교 계정')
   d.append(el('p','',profile.email),btn('row','수업 채팅 안내','info',info))
-  if(demo)d.append(btn('row','이 기기의 미리보기 기록 지우기','close',()=>{
+  if(sample)d.append(btn('row','체험 마치기','back',()=>location.replace(location.pathname)))
+  else if(demo)d.append(btn('row','이 기기의 미리보기 기록 지우기','close',()=>{
     const c=popup('미리보기 기록을 지울까요?')
     c.append(el('p','','이 기기에 저장한 미리보기 대화만 지워져요.'),btn('row','기록 지우기','close',()=>{
       try{localStorage.removeItem(key)}catch(_){}
@@ -136,7 +159,8 @@ function theme(next){
   if(mode==='claude')hello.append(icon('claude'))
   hello.append(({gpt:'무엇을 도와드릴까요?',claude:'어디부터 시작할까요?',gemini:'안녕하세요!'}[mode]))
   prompts.placeholder={gpt:'수업 내용에 대해 물어보세요',claude:'무엇을 복습하고 싶나요?',gemini:'인공지능 기초 수업에 관해 질문하세요'}[mode]
-  $('engine').replaceChildren(profile?.claude&&mode==='claude'?'Claude · 자료 검색':'수업 자료 검색',icon('down'))
+  $('engine').replaceChildren(sample?'예시 대화':profile?.claude&&mode==='claude'?'Claude · 자료 검색':'수업 자료 검색',icon('down'))
+  if(sample)prompts.placeholder='예시 주제에 관해 물어보세요'
   sync()
 }
 modes.forEach(b=>{b.prepend(icon(b.dataset.key));b.onclick=()=>theme(b.dataset.key)})
@@ -170,13 +194,17 @@ function choose(id){
   $('selected').title=lesson?lesson.name+' · 선택 해제':''
   $('course').firstChild.textContent=lesson?lesson.num+'차시':'인공지능 기초'
   $('suggestions').replaceChildren()
-  const examples=[['group','군집의 중심점은 어떻게 정해?'],['chart','평균 절대 오차가 뭐야?'],['book','은닉층의 역할은?']]
   if(!lesson)for(const [i,q] of examples)$('suggestions').append(btn('',q,i,()=>{prompts.value=q;sync();$('composer').requestSubmit()}))
   else $('suggestions').append(btn('',lesson.name,'book',catalog))
   sync()
 }
 function catalog(){
   if(!profile)return
+  if(sample){
+    const list=popup('예시 질문')
+    for(const [i,q] of examples)list.append(btn('row',q,i,()=>{close();prompts.value=q;sync();prompts.focus()}))
+    return
+  }
   const d=popup('수업 자료'),input=el('input'),list=el('div')
   d.append(el('p','quiet','차시를 선택하면 해당 수업 자료 안에서 답을 찾아요.'))
   input.placeholder='차시 또는 수업 이름';input.setAttribute('aria-label',input.placeholder)
@@ -335,11 +363,11 @@ $('composer').onsubmit=async e=>{
   $('thread').append(pending);$('scroll').scrollTop=$('scroll').scrollHeight
   try{
     if(demo){
-      const answer=Search.lookup(demo.data,q,active?.turns||[],filter)
+      const answer=sample?sampleAnswer(q,active?.turns.at(-1)):Search.lookup(demo.data,q,active?.turns||[],filter)
       active={id:id||uuid(),title:active?.title||cleanTitle(q),updated:Date.now(),mode,turns:[...(active?.turns||[]),{...answer,question:q,mode,requestId}]}
     }else active=await request('ask',{question:q,id,revision,mode,filter,requestId})
     chats=[active,...chats.filter(c=>c.id!==active.id)]
-    if(demo)try{localStorage.setItem(key,JSON.stringify(chats))}catch(_){toast('이 브라우저에서 기록을 저장할 수 없어요.')}
+    if(demo&&!sample)try{localStorage.setItem(key,JSON.stringify(chats))}catch(_){toast('이 브라우저에서 기록을 저장할 수 없어요.')}
     retry=null;render();$('history').scrollTop=0
     if(!small.matches)prompts.focus()
   }catch(err){
@@ -389,6 +417,16 @@ $('login').onclick=async()=>{
 }
 async function start(){
   drawer(false);theme('gpt')
+  if(sample){
+    enter({email:'예시 대화 체험',lessons:[],chats:[],claude:false})
+    $('catalog').replaceChildren(icon('book'),'예시 질문')
+    $('scope').title=$('course').title='예시 질문'
+    $('scope').setAttribute('aria-label','예시 질문')
+    $('username').textContent='체험 중';$('avatar').textContent='체'
+    $('status').textContent='새로고침 시 초기화'
+    $('foot').textContent='체험용 예시 3개 · 대화는 새로고침하면 사라집니다. 개인정보를 입력하지 마세요.'
+    return
+  }
   if(demo){
     let saved=[]
     try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch(_){}
@@ -397,6 +435,15 @@ async function start(){
   }
   const query=new URLSearchParams(location.search)
   if(query.has('code')||query.has('error'))history.replaceState(null,'',location.pathname)
+  if(!api){
+    lock()
+    $('login').disabled=true
+    $('trySample').hidden=false
+    $('loginNote').classList.add('setup')
+    $('loginNote').textContent='학교 로그인 준비 중'
+    document.querySelector('.privacy').textContent='로그인 없이 예시 질문 세 개로 화면을 체험할 수 있어요. 대화는 저장되지 않아요.'
+    return
+  }
   const saved=sessionStorage.getItem(ns+'session')
   lock()
   try{
