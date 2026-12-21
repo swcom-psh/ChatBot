@@ -110,6 +110,12 @@ pre{font:14px/1.65 Consolas,monospace;background:var(--rail);border:1px solid va
 .refs{display:flex;flex-wrap:wrap;gap:7px;margin:17px 0 8px}
 .ref{gap:6px;background:var(--rail);border:1px solid var(--line);border-radius:11px;font-size:13px;padding:7px 11px;text-align:left;max-width:100%;word-break:normal}
 .ref:first-child{font-weight:550}
+.classroom-link{display:inline-flex;align-items:center;text-decoration:none;color:inherit;line-height:1.45}
+.classroom-link:hover,.classroom-link:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.classroom-link .ext{font-size:12px;color:var(--muted)}
+#details .classroom-link{display:flex;width:100%;margin-top:9px;padding:10px 12px}
+.source-detail{font-size:12.5px;color:var(--muted);padding:4px 0;gap:5px;text-align:left;line-height:1.45}
+.source-detail svg{width:14px;height:14px;flex-shrink:0}
 .ref svg,.meta svg{width:16px;height:16px}
 .ref[data-type=video]{color:#2258ae}
 .meta{display:flex;align-items:center;font-size:13px;line-height:1.4;color:var(--muted);gap:9px}

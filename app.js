@@ -113,29 +113,6 @@ $('modal').onclick=e=>{if(e.target===$('modal')&&!e.target.contains(document.ele
 function providerReady(){
   return schoolRPC&&!!profile?.providers?.[mode]
 }
-function chooseAI(resume=false){
-  const d=popup('수업 자료로 답변 받기')
-  d.append(el('p','','클로드와 제미나이의 AI 답변은 만 18세 이상인 수강생과 담당 교사용이에요.'),
-    el('p','','선택한 AI에 수업 자료 일부와 질문 유형만 보내요. 계정, 질문 원문, 대화 기록은 보내지 않아요.'),
-    el('p','quiet','이 창에서 두 모드에 같은 선택이 적용돼요. 질문 입력란의 모델 이름이나 ‘수업 자료 검색’을 눌러 바꿀 수 있어요.'))
-  const choose=async yes=>{
-    if(busy)return
-    const currentProfile=profile
-    yesBtn.disabled=noBtn.disabled=true
-    try{
-      await request('permitAI',{adultCourse:yes})
-      if(profile!==currentProfile)return
-      profile.aiDecision=yes?'yes':'no'
-      theme(mode)
-      if(!d.contains(yesBtn)||!$('modal').open)return
-      close()
-      if(resume)$('composer').requestSubmit()
-    }catch(err){close();handle(err)}
-  }
-  const yesBtn=btn('row','만 18세 이상 · AI 답변 사용',mode,()=>choose(true))
-  const noBtn=btn('row','수업 자료 검색만 사용','book',()=>choose(false))
-  d.append(yesBtn,noBtn)
-}
 function info(){
   const d=popup('수업 채팅 안내')
   if(sample||(!demo&&!api&&!schoolReady&&!schoolRPC)){
@@ -146,11 +123,10 @@ function info(){
   d.append(el('p','','인공지능 기초 수업용 채팅입니다. 세 모드는 화면을 바꾸며, 이전 대화 내용은 그대로 유지돼요.'))
   if(profile?.providers?.claude||profile?.providers?.gemini){
     const providers=Object.keys(profile.providers).filter(k=>profile.providers[k]).map(k=>names[k]).join('·')
-    d.append(el('p','',providers+' 모드에서는 수업 자료를 찾아 AI가 설명해요. 질문 원문과 계정 정보는 외부 AI에 보내지 않아요. GPT 모드는 자료 검색만 지원해요.'),
-      el('p','','자료의 위치는 수업 기록에서 가져와요. AI가 잘못 설명할 수 있으니 원문도 같이 확인하세요. 연결이 끊기면 검색 결과를 그대로 보여 줘요.'),
-      btn('row','답변 방식 선택','chat',()=>chooseAI()))
+    d.append(el('p','',providers+' 모드에서는 수업 자료를 찾아 AI가 설명해요. GPT 모드에서는 수업 자료를 바로 읽을 수 있어요.'),
+      el('p','','AI에는 선택한 수업 내용과 질문 유형만 보내요. 계정과 질문 원문, 대화 기록은 보내지 않아요. AI 설명이 자료와 다를 수 있으니 출처도 확인하세요.'))
   }else if(schoolReady&&!profile){
-    d.append(el('p','','GPT 모드는 수업 자료를 검색해요. 만 18세 이상 수강생과 담당 교사는 학교 계정으로 로그인한 뒤 클로드와 제미나이에서 AI 설명을 선택할 수 있어요.'),
+    d.append(el('p','','GPT 모드는 수업 자료 검색을 지원해요. 학교 계정으로 로그인하면 클로드와 제미나이에서 AI 설명을 들을 수 있어요.'),
       el('p','','AI에는 선택한 수업 내용과 질문 유형만 보내요. 학교 계정과 질문 원문, 대화 기록은 보내지 않아요.'))
   }else d.append(el('p','',profile?.claude?'클로드 모드에서는 Claude가 자료에서 설명을 고를 수 있어요.':'세 모드 모두 수업 자료에서 직접 답을 찾아요. 외부 AI에 질문을 보내지 않아요.'))
   d.append(el('p','','답변 아래에서 수업 차시와 관련 자료를 확인할 수 있어요. 영상 시간은 편집한 복습 영상 기준이에요.'))
@@ -199,7 +175,7 @@ function theme(next){
   if(mode==='claude')hello.append(icon('claude'))
   hello.append(({gpt:'무엇을 도와드릴까요?',claude:'어디부터 시작할까요?',gemini:'안녕하세요!'}[mode]))
   prompts.placeholder={gpt:'수업 내용에 대해 물어보세요',claude:'무엇을 복습하고 싶나요?',gemini:'인공지능 기초 수업에 관해 질문하세요'}[mode]
-  const ai=providerReady()&&profile.aiDecision!=='no'
+  const ai=providerReady()
   $('engine').replaceChildren(sample?'예시 대화':ai?(mode==='claude'?'Claude':'Gemini')+' · 수업 자료':profile?.claude&&mode==='claude'?'Claude · 자료 검색':'수업 자료 검색',icon('down'))
   if(sample)prompts.placeholder='예시 주제에 관해 물어보세요'
   sync()
@@ -264,6 +240,22 @@ function catalog(){
 }
 $('course').onclick=$('scope').onclick=$('catalog').onclick=catalog
 $('selected').onclick=()=>choose(0)
+function roomLink(place,label,shape='book'){
+  if(!/^https:\/\/classroom\.google\.com\/[a-zA-Z0-9_/?=&.%+-]*$/.test(place.url))return null
+  const a=el('a','ref classroom-link')
+  a.href=place.url;a.target='_blank';a.rel='noopener noreferrer'
+  a.append(icon(shape),el('span','',label),el('span','ext','↗'))
+  a.title=place.name+' · '+place.title
+  return a
+}
+function classChoices(x){
+  const d=popup('클래스룸에서 열기')
+  d.append(el('strong','',x.title),el('p','quiet',x.where))
+  for(const dest of x.destinations){
+    const row=roomLink(dest,dest.name+' · '+dest.title,x.type)
+    if(row)d.append(row)
+  }
+}
 function sources(ref,picked){
   const d=popup('참고 자료')
   for(const x of ref.items){
@@ -280,6 +272,10 @@ function sources(ref,picked){
       line.append(link)
     }
     d.append(line)
+    if(schoolRPC&&x.destinations)for(const dest of x.destinations){
+      const a=roomLink(dest,dest.name+' · '+dest.title,x.type)
+      if(a)line.append(a)
+    }
     if(x.video&&(demo?.movies[x.video.id]||x.url)){
       const action=btn('row',x.video.time+'부터 영상 보기','video',()=>movie(ref,x))
       d.append(action)
@@ -322,12 +318,20 @@ function turnView(t){
     links.setAttribute('aria-label','참고 자료')
     for(const x of t.ref.items){
       const label=x.type==='lesson'?x.title:x.type==='book'?'교과서 '+x.where:x.type==='video'?'복습 영상 '+x.video.time:x.where
-      const chip=btn('ref',label,x.type,()=>x.type==='video'?movie(t.ref,x):sources(t.ref,x))
-      chip.title=x.title+' · '+x.where
+      const places=schoolRPC?x.destinations:null
+      const caption=places?.length&&!places.some(p=>p.matched)?label+' · 클래스룸':label
+      const direct=places?.length===1&&roomLink(places[0],caption,x.type)
+      const chip=direct||btn('ref',caption+(places?.length?' ↗':''),x.type,()=>places?.length?classChoices(x):x.type==='video'?movie(t.ref,x):sources(t.ref,x))
+      chip.title=x.title+' · '+x.where+(direct?' · '+places[0].name+' · '+places[0].title:'')
       chip.dataset.type=x.type
       links.append(chip)
     }
     body.append(links)
+    if(schoolRPC&&t.ref.items.some(i=>i.destinations)){
+      const first=t.ref.items[0].destinations?.[0]
+      const loc=first?.matched&&t.ref.items[0]?.destinations?.length===1?' · '+first.title:''
+      body.append(btn('source-detail','자료 위치'+loc,'info',()=>sources(t.ref)))
+    }
   }
   const meta=el('div','meta'),copy=btn('square','','copy',async()=>{
     try{
@@ -401,7 +405,6 @@ $('composer').onsubmit=async e=>{
   const q=prompts.value.trim()
   if(busy||!q||!profile)return
   if(/[\w.+-]+@[\w.-]+\.\w+|01[016789][ -]?\d{3,4}[ -]?\d{4}|\b\d{6}-?[1-4]\d{6}\b/.test(q)){toast(errors.PRIVATE);return}
-  if(providerReady()&&!profile.aiDecision){chooseAI(true);return}
   const id=active?.id||'',revision=active?.turns.length||0
   const signature=JSON.stringify([q,id,revision,mode,filter])
   if(!retry||retry.signature!==signature)retry={signature,requestId:uuid()}
@@ -415,7 +418,7 @@ $('composer').onsubmit=async e=>{
     if(demo){
       const answer=sample?sampleAnswer(q,active?.turns.at(-1)):Search.lookup(demo.data,q,active?.turns||[],filter)
       active={id:id||uuid(),title:active?.title||cleanTitle(q),updated:Date.now(),mode,turns:[...(active?.turns||[]),{...answer,question:q,mode,requestId}]}
-    }else active=await request('ask',{question:q,id,revision,mode,filter,requestId,...(schoolRPC?{studyOnly:profile.aiDecision!=='yes'}:{})})
+    }else active=await request('ask',{question:q,id,revision,mode,filter,requestId})
     chats=[active,...chats.filter(c=>c.id!==active.id)]
     if(demo&&!sample)try{localStorage.setItem(key,JSON.stringify(chats))}catch(_){toast('이 브라우저에서 기록을 저장할 수 없어요.')}
     retry=null;render();$('history').scrollTop=0
