@@ -426,7 +426,10 @@ function enter(p){
 const base64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 $('login').onclick=async()=>{
   if(schoolReady){
-    location.assign(schoolURL+'?mode='+mode)
+    const chooser=new URL('https://accounts.google.com/AccountChooser')
+    chooser.searchParams.set('hd','sdhs.gwe.hs.kr')
+    chooser.searchParams.set('continue',schoolURL+'?mode='+mode)
+    location.assign(chooser.href)
     return
   }
   $('login').disabled=true
@@ -478,7 +481,7 @@ async function start(){
     $('login').disabled=false
     $('trySample').hidden=false
     $('loginNote').classList.add('setup')
-    $('loginNote').textContent='학교 계정으로 Google에서 인증해요.'
+    $('loginNote').textContent='Google 계정 선택 화면에서 학교 계정을 선택하세요.'
     return
   }
   if(!api){
