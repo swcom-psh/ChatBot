@@ -50,7 +50,10 @@ function btn(cls,txt,name,act){
 }
 document.querySelectorAll('[data-icon]').forEach(n=>n.prepend(icon(n.dataset.icon)))
 const api=window.CLASSROOM?.api||''
-const sample=!api&&!window.CLASS_DEMO&&new URLSearchParams(location.search).get('preview')==='1'
+const schoolURL=window.CLASSROOM?.schoolUrl||''
+const schoolRPC=!!window.CLASSROOM?.internal&&!!window.google?.script?.run
+const schoolReady=/^https:\/\/script\.google\.com\/(?:a\/macros\/sdhs\.gwe\.hs\.kr|macros)\/s\/[A-Za-z0-9_-]+\/exec$/.test(schoolURL)
+const sample=!api&&!schoolRPC&&!window.CLASS_DEMO&&new URLSearchParams(location.search).get('preview')==='1'
 const demo=window.CLASS_DEMO||(sample?{data:{lessons:[]}}:null)
 const examples=[['group','군집의 중심점은 어떻게 정해?'],['chart','평균 절대 오차가 뭐야?'],['book','은닉층의 역할은?']]
 // Standalone examples only. No links, school data, network requests or persistent history.
@@ -109,7 +112,7 @@ $('modal').onclose=()=>{if(!$('modal').open)$('details').replaceChildren()}
 $('modal').onclick=e=>{if(e.target===$('modal')&&!e.target.contains(document.elementFromPoint(e.clientX,e.clientY)?.parentNode))close()}
 function info(){
   const d=popup('수업 채팅 안내')
-  if(sample||(!demo&&!api)){
+  if(sample||(!demo&&!api&&!schoolReady&&!schoolRPC)){
     d.append(el('p','','학교 로그인 연결을 준비하고 있어요. 체험 화면에서는 세 가지 예시 질문과 답변을 확인할 수 있어요.'),
       el('p','','답변을 본 뒤 “예시를 보여줘”라고 입력해 보세요. 대화는 다른 곳으로 전송되지 않으며 새로고침하면 사라져요.'))
     return
@@ -131,7 +134,10 @@ $('account').onclick=()=>{
       chats=[];reset();close()
     }))
   }))
-  else d.append(btn('row','로그아웃','back',logout))
+  else {
+    if(schoolRPC)d.append(el('p','quiet','이 화면에서 채팅을 종료해도 Google 계정은 로그인 상태로 남아요. 공용 PC에서는 Google 계정에서도 로그아웃하세요.'))
+    d.append(btn('row',schoolRPC?'채팅 종료':'로그아웃','back',logout))
+  }
 }
 function sync(){
   $('send').disabled=busy||!prompts.value.trim()
@@ -339,6 +345,14 @@ function handle(e){
   else toast(msg)
 }
 async function request(op,fields={}){
+  if(schoolRPC){
+    return new Promise((resolve,reject)=>{
+      window.google.script.run
+        .withSuccessHandler(result=>result?.ok?resolve(result.data):reject(Error(result?.error||'SERVER')))
+        .withFailureHandler(()=>reject(Error('SERVER')))
+        .classroom({op,token,...fields})
+    })
+  }
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api))throw Error('SETUP')
   const res=await fetch(api,{method:'POST',redirect:'follow',credentials:'omit',referrerPolicy:'no-referrer',
     headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({op,token,...fields})})
@@ -382,13 +396,22 @@ function lock(){
   $('username').textContent='학교 계정';$('status').textContent='로그인 전';$('avatar').textContent='학'
   $('access').hidden=false;$('room').hidden=true
   document.body.classList.add('locked')
-  $('loginNote').textContent=api?'':'학교 로그인 서버 연결 전입니다.'
+  $('loginNote').textContent=api||schoolReady||schoolRPC?'':'학교 로그인 서버 연결 전입니다.'
+  if(schoolRPC){
+    $('login').hidden=true
+    const home=el('a','','로그인 화면으로 돌아가기')
+    home.href='https://swcom-psh.github.io/ChatBot/'
+    home.target='_top'
+    $('loginNote').parentNode.querySelector('.privacy').replaceChildren(home,el('p','','공용 PC에서는 Google에서도 로그아웃하세요.'))
+  }
   try{sessionStorage.removeItem(ns+'session')}catch(_){}
   sync()
 }
 async function logout(){
   const p=request('logout').catch(()=>null)
-  lock();await p
+  lock()
+  if(schoolRPC)$('loginNote').textContent='채팅을 종료했어요.'
+  await p
 }
 function enter(p){
   profile=p;chats=p.chats
@@ -402,6 +425,10 @@ function enter(p){
 }
 const base64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 $('login').onclick=async()=>{
+  if(schoolReady){
+    location.assign(schoolURL+'?mode='+mode)
+    return
+  }
   $('login').disabled=true
   try{
     const config=await request('info')
@@ -417,6 +444,17 @@ $('login').onclick=async()=>{
 }
 async function start(){
   drawer(false);theme('gpt')
+  if(schoolRPC){
+    token=window.CLASSROOM.session
+    mode=Object.hasOwn(names,window.CLASSROOM.mode)?window.CLASSROOM.mode:'gpt'
+    $('access').hidden=false
+    document.body.classList.add('locked')
+    $('login').hidden=true
+    $('loginNote').classList.add('setup')
+    $('loginNote').textContent='내 대화를 불러오고 있어요…'
+    try{enter(await request('list'))}catch(e){lock();handle(e)}
+    return
+  }
   if(sample){
     enter({email:'예시 대화 체험',lessons:[],chats:[],claude:false})
     $('catalog').replaceChildren(icon('book'),'예시 질문')
@@ -435,6 +473,14 @@ async function start(){
   }
   const query=new URLSearchParams(location.search)
   if(query.has('code')||query.has('error'))history.replaceState(null,'',location.pathname)
+  if(schoolReady){
+    lock()
+    $('login').disabled=false
+    $('trySample').hidden=false
+    $('loginNote').classList.add('setup')
+    $('loginNote').textContent='학교 계정으로 Google에서 인증해요.'
+    return
+  }
   if(!api){
     lock()
     $('login').disabled=true
@@ -472,7 +518,7 @@ function checkIdle(){
   clearTimeout(idleTimer)
   idleTimer=setTimeout(()=>{
     if(busy){checkIdle();return}
-    if(profile){logout();$('loginNote').textContent='15분 동안 사용하지 않아 로그아웃했어요.'}
+    if(profile){logout();$('loginNote').textContent='15분 동안 사용하지 않아 채팅을 종료했어요.'}
   },900000)
 }
 for(const type of ['pointerdown','keydown','wheel','touchstart'])window.addEventListener(type,checkIdle,{passive:true})

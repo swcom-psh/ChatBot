@@ -63,6 +63,8 @@ header{position:relative;min-height:68px;justify-content:space-between;padding:1
 #loginNote.setup{color:var(--muted)}
 #trySample{display:flex;align-items:center;justify-content:center;min-height:50px;margin:21px 0 4px;border-radius:28px;background:var(--accent);color:#fff;text-decoration:none;font-weight:550}
 #trySample:hover{filter:brightness(.92)}
+#login:not(:disabled)~#trySample{background:none;color:var(--muted);margin-top:10px;min-height:36px;text-decoration:underline;text-underline-offset:4px;font-weight:500;font-size:14px}
+.privacy a{color:#2057a6}
 .signin .privacy{font-size:13px;border-top:1px solid var(--line);padding-top:16px;margin-top:30px}
 #room{position:relative}
 #scroll{flex:1;overflow:auto;scrollbar-gutter:stable both-edges;overscroll-behavior:contain}
