@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>인공지능 기초 · 수업 채팅</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="gpt">
+<div class="frame">
+  <div id="shade" hidden></div>
+  <aside id="sidebar" aria-label="대화 목록">
+    <div class="sidehead">
+      <button id="brand" title="새 채팅" aria-label="새 채팅"></button>
+      <button id="collapse" class="square" aria-label="사이드바 닫기" title="사이드바 닫기" data-icon="panel"></button>
+    </div>
+    <nav>
+      <button id="create" data-icon="edit">새 채팅</button>
+      <button id="find" data-icon="search">채팅 검색</button>
+      <button id="catalog" data-icon="book">수업 자료</button>
+    </nav>
+    <section class="recent"><h2>최근 채팅</h2><div id="history"></div></section>
+    <button id="account"><span id="avatar">학</span><span id="identity"><strong id="username">학교 계정</strong><small id="status">로그인 전</small></span><span data-icon="more"></span></button>
+  </aside>
+  <main>
+    <header>
+      <div class="heading">
+        <button id="expand" class="square" data-icon="panel" title="사이드바 열기" aria-label="사이드바 열기"></button>
+        <button id="course" title="차시 선택"><span>인공지능 기초</span><i data-icon="down"></i></button>
+      </div>
+      <div id="modes" role="group" aria-label="화면 모드">
+        <button data-key="gpt" aria-pressed="true">GPT<span> 모드</span></button>
+        <button data-key="claude" aria-pressed="false">클로드<span> 모드</span></button>
+        <button data-key="gemini" aria-pressed="false">제미나이<span> 모드</span></button>
+      </div>
+      <div class="extras">
+        <button class="square" id="fresh" data-icon="edit" title="새 채팅" aria-label="새 채팅"></button>
+        <button class="square" id="info" data-icon="info" title="수업 채팅 안내" aria-label="수업 채팅 안내"></button>
+      </div>
+    </header>
+    <section id="access" hidden>
+      <div class="signin"><div id="school" data-icon="book"></div><h1>인공지능 기초</h1>
+        <p>우리 반 수업 자료로 복습하는 채팅</p>
+        <button id="login"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.6 12.25c0-.79-.07-1.54-.2-2.27H12v4.3h5.94a5.1 5.1 0 0 1-2.2 3.3v2.8h3.57c2.08-1.93 3.29-4.78 3.29-8.13Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.99 7.3-2.67l-3.56-2.79a6.6 6.6 0 0 1-9.82-3.43H2.21V17A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.92 14.11a6.6 6.6 0 0 1 0-4.22V7H2.21a11 11 0 0 0 0 10Z"/><path fill="#ea4335" d="M12 5.35c1.62 0 3.06.55 4.2 1.65l3.16-3.15A10.56 10.56 0 0 0 12 1 11 11 0 0 0 2.2 7l3.72 2.9A6.55 6.55 0 0 1 12 5.36Z"/></svg>학교 Google 계정으로 로그인</button>
+        <small>@sdhs.gwe.hs.kr</small><p id="loginNote" role="status"></p>
+        <p class="privacy">질문과 답변은 학교 계정과 함께 담당 교사의 수업 기록에 저장됩니다. 개인정보는 입력하지 마세요.</p>
+      </div>
+    </section>
+    <div id="room" class="empty" hidden>
+      <div id="scroll"><div id="thread" role="log" aria-label="현재 대화" aria-live="polite"></div></div>
+      <div id="dock">
+        <div id="greeting"><h1 id="hello"></h1></div>
+        <form id="composer">
+          <button type="button" id="scope" class="square" data-icon="plus" aria-label="수업 차시 선택" title="수업 차시 선택"></button>
+          <button type="button" id="selected" title="차시 선택 해제" hidden></button>
+          <textarea aria-label="질문" id="prompt" rows="1" maxlength="1200" placeholder="무엇이든 물어보세요"></textarea>
+          <div class="spacer"></div>
+          <button type="button" id="engine"></button>
+          <button type="submit" id="send" class="square" aria-label="보내기" title="보내기" data-icon="up" disabled></button>
+        </form>
+        <div id="suggestions" aria-label="질문 예시"></div>
+      </div>
+      <footer id="foot"></footer>
+    </div>
+  </main>
+</div>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="dialogHead"><h2 id="dialogTitle"></h2><button class="square" id="close" data-icon="close" aria-label="닫기"></button></div>
+  <div id="details"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
