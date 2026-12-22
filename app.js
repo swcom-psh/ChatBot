@@ -263,7 +263,7 @@ function sources(ref,picked){
     line.append(el('strong','',x.title),el('small','',x.where))
     if(picked===x)line.style.boxShadow='inset 0 0 0 1px var(--accent)'
     if(demo&&['book','lab','sheet'].includes(x.type)){
-      const source=profile.lessons.find(l=>x.type==='sheet'?l.sheet===x.title:l.id===ref.lesson)
+      const source=profile.lessons.find(l=>x.type==='sheet'?l.sheet===x.title:l.id===(x.lesson||ref.lesson))
       x.url=source?.links?.[x.type]
     }
     if(/^https:\/\/(docs\.google\.com\/document\/d\/|drive\.google\.com\/file\/d\/|colab\.research\.google\.com\/drive\/)/.test(x.url||'')&&!x.video){
@@ -360,7 +360,7 @@ async function openChat(id){
   close();drawer(false);busy=true;sync()
   try{
     active=demo?chats.find(c=>c.id===id):await request('read',{id})
-    retry=null;prompts.value='';choose(0);theme(active.mode);render()
+    retry=null;prompts.value='';choose(profile.lessons.some(l=>l.id===active.filter)?active.filter:0);theme(active.mode);render()
   }catch(e){handle(e)}
   finally{busy=false;sync()}
 }
@@ -378,6 +378,7 @@ const errors={
   SERVER:'학교 서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
 }
 function handle(e){
+  if(e.message==='EXPIRED_REQUEST')return
   if(['SESSION','DOMAIN'].includes(e.message))lock()
   const msg=errors[e.message]||errors.SERVER
   if(!profile)$('loginNote').textContent=msg
@@ -385,12 +386,22 @@ function handle(e){
 }
 async function request(op,fields={}){
   if(schoolRPC){
-    return new Promise((resolve,reject)=>{
-      window.google.script.run
-        .withSuccessHandler(result=>result?.ok?resolve(result.data):reject(Error(result?.error||'SERVER')))
-        .withFailureHandler(()=>reject(Error('SERVER')))
-        .classroom({op,token,...fields})
-    })
+    const session=token
+    let timer
+    try{
+      const result=await new Promise((resolve,reject)=>{
+        timer=setTimeout(()=>reject(Error('SERVER')),120000)
+        window.google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(()=>reject(Error('SERVER')))
+          .classroom({op,token:session,...fields})
+      })
+      if(!result?.ok)throw Error(result?.error||'SERVER')
+      return result.data
+    }finally{
+      clearTimeout(timer)
+      if(op!=='logout'&&session!==token)throw Error('EXPIRED_REQUEST')
+    }
   }
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api))throw Error('SETUP')
   const res=await fetch(api,{method:'POST',redirect:'follow',credentials:'omit',referrerPolicy:'no-referrer',
@@ -417,18 +428,20 @@ $('composer').onsubmit=async e=>{
   try{
     if(demo){
       const answer=sample?sampleAnswer(q,active?.turns.at(-1)):Search.lookup(demo.data,q,active?.turns||[],filter)
-      active={id:id||uuid(),title:active?.title||cleanTitle(q),updated:Date.now(),mode,turns:[...(active?.turns||[]),{...answer,question:q,mode,requestId}]}
+      active={id:id||uuid(),title:active?.title||cleanTitle(q),updated:Date.now(),mode,filter,turns:[...(active?.turns||[]),{...answer,question:q,mode,requestId}]}
     }else active=await request('ask',{question:q,id,revision,mode,filter,requestId})
     chats=[active,...chats.filter(c=>c.id!==active.id)]
     if(demo&&!sample)try{localStorage.setItem(key,JSON.stringify(chats))}catch(_){toast('이 브라우저에서 기록을 저장할 수 없어요.')}
     retry=null;render();$('history').scrollTop=0
     if(!small.matches)prompts.focus()
   }catch(err){
-    if(profile){prompts.value=q;render()}
+    if(profile&&err.message!=='EXPIRED_REQUEST'){prompts.value=q;render()}
     handle(err)
   }finally{busy=false;sync()}
 }
 function lock(){
+  clearTimeout(idleTimer)
+  busy=false
   drawer(false);close()
   profile=null;chats=[];active=null;retry=null;filter=0;token=''
   $('thread').replaceChildren();$('history').replaceChildren();$('suggestions').replaceChildren();prompts.value=''
@@ -559,7 +572,6 @@ function checkIdle(){
   if(demo||!profile)return
   clearTimeout(idleTimer)
   idleTimer=setTimeout(()=>{
-    if(busy){checkIdle();return}
     if(profile){logout();$('loginNote').textContent='15분 동안 사용하지 않아 채팅을 종료했어요.'}
   },900000)
 }
